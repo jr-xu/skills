@@ -7,6 +7,7 @@ Personal collection of reusable agent skills following the `skills/<skill-name>/
 | Skill | Description |
 | --- | --- |
 | [`codex-handoff`](skills/codex-handoff/SKILL.md) | Delegate a focused code modification or ops/deployment task to Codex via `codex app-server --stdio` (`scripts/codex_handoff.py`) so threads appear live in Codex Desktop under the matched project group. |
+| [`dag-flow`](skills/dag-flow/SKILL.md) | Plan multi-phase refactors or deliveries as a dependency DAG of parallel waves with disjoint file ownership, isolated Git staging clones, independent verification/merging, and atomic cutover. |
 
 ## Testing
 
