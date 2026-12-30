@@ -243,8 +243,8 @@ def main() -> int:
     ap.add_argument(
         "--effort",
         choices=ALLOWED_EFFORTS,
-        default="high",
-        help="Reasoning effort for this turn (allowed: medium, high, xhigh, max; default: high)",
+        default="medium",
+        help="Reasoning effort for this turn (allowed: medium, high, xhigh, max; default: medium)",
     )
     ap.add_argument("--network", action="store_true", help="Enable networkAccess inside workspaceWrite sandbox")
     ap.add_argument("--prompt-file", required=True)

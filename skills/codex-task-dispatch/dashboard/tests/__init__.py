@@ -1,0 +1,1 @@
+"""Isolated monitor tests."""

@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" data-privacy="off">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080c10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>TaskBoard 调度监控台</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true">
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 10a8.3 8.3 0 1 0-1 7M20 4v6h-6"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v13h2"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1m0-14-1 1M6 18l-1 1"/></symbol>
+    <symbol id="keys" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 10h.1m4 0h.1m4 0h.1m4 0h.1M8 15h8"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="nav-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16"/></symbol>
+    <symbol id="nav-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></symbol>
+    <symbol id="nav-projects" viewBox="0 0 24 24"><path d="M3 6h7l2 3h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="nav-analytics" viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M8 15v-4m4 4V8m4 7v-5"/></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></symbol>
+  </svg>
+
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <h1 class="brand"><span class="brand-mark" aria-hidden="true"></span>TaskBoard</h1>
+        <nav class="primary-nav" aria-label="主视图">
+          <button type="button" data-tab="board" aria-current="page">任务看板 <span id="nav-board-count" class="nav-count"></span></button>
+          <button type="button" data-tab="archive">任务归档 <span id="nav-archive-count" class="nav-count"></span></button>
+          <button type="button" data-tab="projects">项目统筹</button>
+          <button type="button" data-tab="analytics">诊断分析</button>
+        </nav>
+      </div>
+      <div class="topbar-controls">
+        <span id="connection" class="conn-status" aria-live="polite"><i class="dot"></i>连接中</span>
+        <button type="button" id="toggle-live" class="switch-ctrl desktop-only" role="switch" aria-checked="true" title="自动刷新开关">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span class="switch-label">自动刷新</span>
+        </button>
+        <button type="button" id="privacy" class="switch-ctrl desktop-only" role="switch" aria-checked="false" title="隐私遮蔽开关 (P)">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span class="switch-label">隐私遮蔽</span>
+        </button>
+        <div class="icon-group">
+          <button type="button" id="reload" class="icon-btn" title="强制刷新 (R)" aria-label="强制刷新"><svg><use href="#refresh"/></svg></button>
+          <button type="button" id="mobile-prefs-btn" class="icon-btn mobile-only" aria-controls="prefs-sheet" aria-haspopup="dialog" aria-label="显示与刷新设置"><svg><use href="#sliders"/></svg></button>
+          <button type="button" id="toggle-theme" class="icon-btn desktop-only" title="切换深浅主题 (T)" aria-label="切换深浅主题"><svg><use href="#sun"/></svg></button>
+          <button type="button" id="shortcuts" class="icon-btn desktop-only" title="键盘快捷键 (?)" aria-label="键盘快捷键"><svg><use href="#keys"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <aside id="privacy-note" hidden><span>隐私遮蔽中 · 标题和正文已隐藏</span><button type="button" class="text-btn accent" data-reveal>显示内容</button></aside>
+  <div id="source-note" class="meta" hidden>
+    <div id="sync-times" aria-label="北京时间">
+      <span id="heartbeat-time"></span>
+      <span id="stamp"></span>
+    </div>
+    <span id="source-summary"></span>
+    <button type="button" id="layout-switch" class="text-btn accent" hidden>手机布局</button>
+  </div>
+  <div id="pending" class="pending-banner" role="status" hidden>看板事务进行中，当前展示最近已提交的只读快照</div>
+
+  <main class="shell">
+    <section class="telemetry-rail" aria-label="系统健康与实时状态">
+      <div class="rail-cell rail-pulse" id="pulse">
+        <div class="rail-head">
+          <span class="rail-label">调度心跳</span>
+          <span id="pulse-state" class="state-text">检查中</span>
+        </div>
+        <div class="rail-figure-row">
+          <strong id="age" class="display-num">-</strong>
+          <span id="countdown" class="meta">周期 60s</span>
+        </div>
+        <progress id="beat" max="60" value="0" aria-label="心跳周期进度"></progress>
+      </div>
+
+      <div class="rail-cell rail-summary">
+        <div class="rail-head">
+          <span class="rail-label">看板总览</span>
+        </div>
+        <div id="stats" class="ledger-stats"></div>
+      </div>
+
+      <div class="rail-cell rail-sessions" id="sessions-cell">
+        <button type="button" id="sessions-toggle" class="rail-head sessions-trigger" aria-controls="sessions-body" aria-expanded="false">
+          <span class="rail-label">监测服务与调度会话</span>
+          <span id="sessions-summary" class="meta mobile-only"></span>
+          <span class="meta desktop-only">点击会话可复制编号</span>
+          <svg class="chevron mobile-only"><use href="#chevron"/></svg>
+        </button>
+        <div id="sessions-body" class="sessions-body">
+          <div id="services" class="rail-list"></div>
+          <div id="actors" class="rail-list"></div>
+        </div>
+      </div>
+
+      <button type="button" id="alert-toggle" class="rail-cell rail-alerts" aria-controls="alerts" aria-expanded="false">
+        <span class="rail-head">
+          <span class="rail-label">告警中心</span>
+          <svg class="chevron"><use href="#chevron"/></svg>
+        </span>
+        <span class="rail-figure-row">
+          <strong id="alert-total" class="display-num">-</strong>
+          <span id="expand" class="meta">展开明细</span>
+        </span>
+      </button>
+    </section>
+
+    <section id="alerts" class="alerts-drawer" aria-label="告警明细" hidden></section>
+
+    <section id="workers" class="workers-band" aria-label="在途执行"></section>
+
+    <section id="board" class="workspace-section" aria-label="任务看板">
+      <div class="section-head workspace-head">
+        <div class="title-pair">
+          <h2>任务看板</h2>
+          <span id="board-summary" class="meta">活跃与待处理任务</span>
+        </div>
+      </div>
+
+      <div class="workspace-bar">
+        <div class="segmented" id="scopes" role="group" aria-label="任务范围">
+          <button type="button" data-scope="active" aria-pressed="true">活跃任务 <span class="seg-count">-</span></button>
+          <button type="button" data-scope="all" aria-pressed="false">全部任务 <span class="seg-count">-</span></button>
+        </div>
+
+        <label id="with-services" class="check-inline desktop-only">
+          <input type="checkbox" id="include">
+          <span>含监测服务</span>
+        </label>
+
+        <div class="search-row">
+          <label class="search-field">
+            <svg><use href="#search"/></svg>
+            <input class="sensitive-text" id="query" type="search" autocomplete="off" aria-label="搜索看板任务" placeholder="按编号、名称、目标或进度筛选">
+          </label>
+          <button type="button" id="filter-toggle" class="filter-toggle mobile-only" aria-controls="filter-panel" aria-expanded="false">
+            <svg><use href="#sliders"/></svg>
+            <span>筛选</span>
+            <span id="filter-badge" class="tone-accent"></span>
+          </button>
+        </div>
+
+        <div class="segmented" id="modes" role="group" aria-label="看板视图切换">
+          <button type="button" data-mode="tree" aria-pressed="true">树状</button>
+          <button type="button" data-mode="columns" class="desktop-only" aria-pressed="false">分栏</button>
+          <button type="button" data-mode="table" aria-pressed="false">列表</button>
+        </div>
+      </div>
+
+      <div class="filter-bar" id="filter-panel">
+        <div id="facets" class="facet-group"></div>
+        <div class="sort-group">
+          <label class="check-inline mobile-only" id="with-services-mobile">
+            <input type="checkbox" id="include-mobile">
+            <span>含监测服务</span>
+          </label>
+          <select id="sort" aria-label="看板排序字段">
+            <option value="recent">按最近活动</option>
+            <option value="id">按任务编号</option>
+            <option value="start">按开始时间</option>
+            <option value="end">按结束时间</option>
+            <option value="rounds">按累计轮次</option>
+            <option value="rework">按退回次数</option>
+            <option value="active_duration">按执行耗时</option>
+            <option value="total_span">按总跨度</option>
+          </select>
+          <button type="button" id="order" class="text-btn">降序 ↓</button>
+          <button type="button" id="reset" class="text-btn muted">重置筛选</button>
+        </div>
+      </div>
+
+      <div id="results"></div>
+      <div class="pager" id="pages"></div>
+    </section>
+
+    <section id="archive" class="workspace-section" aria-label="任务归档" hidden>
+      <div class="section-head workspace-head">
+        <div class="title-pair">
+          <h2>任务归档</h2>
+          <span id="archive-summary" class="meta">已完成、已取消与已停用记录</span>
+        </div>
+      </div>
+
+      <div class="workspace-bar archive-bar">
+        <div class="search-row archive-search-row">
+          <label class="search-field">
+            <svg><use href="#search"/></svg>
+            <input class="sensitive-text" id="archive-query" type="search" autocomplete="off" aria-label="搜索归档任务" placeholder="按编号、名称、目标或结果筛选">
+          </label>
+          <button type="button" id="archive-filter-toggle" class="filter-toggle mobile-only" aria-controls="archive-filter-panel" aria-expanded="false">
+            <svg><use href="#sliders"/></svg>
+            <span>筛选</span>
+            <span id="archive-filter-badge" class="tone-accent"></span>
+          </button>
+        </div>
+
+        <div class="segmented" id="archive-modes" role="group" aria-label="归档视图切换">
+          <button type="button" data-mode="table" aria-pressed="true">列表</button>
+          <button type="button" data-mode="tree" aria-pressed="false">树状</button>
+        </div>
+      </div>
+
+      <div class="filter-bar" id="archive-filter-panel">
+        <div id="archive-facets" class="facet-group"></div>
+        <div class="sort-group">
+          <select id="archive-sort" aria-label="归档排序字段">
+            <option value="end" selected>按结束时间</option>
+            <option value="recent">按最近活动</option>
+            <option value="id">按任务编号</option>
+            <option value="start">按开始时间</option>
+            <option value="rounds">按累计轮次</option>
+            <option value="rework">按退回次数</option>
+            <option value="active_duration">按执行耗时</option>
+            <option value="total_span">按总跨度</option>
+          </select>
+          <button type="button" id="archive-order" class="text-btn">降序 ↓</button>
+          <button type="button" id="archive-reset" class="text-btn muted">重置筛选</button>
+        </div>
+      </div>
+
+      <div id="archive-results"></div>
+      <div class="pager" id="archive-pages"></div>
+    </section>
+
+    <section id="projects" class="workspace-section" hidden></section>
+
+    <section id="analytics" class="workspace-section" aria-label="用量与异常诊断" hidden>
+      <div id="insights">
+        <div id="kpis" class="kpi-strip"></div>
+        <div class="analytics-split">
+          <div class="analytics-block">
+            <div class="block-head">
+              <h2>Token 消耗分布</h2>
+              <select id="group-by" aria-label="消耗分组维度">
+                <option value="by_level">按执行级别 L0 到 L3</option>
+                <option value="by_role">按角色</option>
+                <option value="by_round_type">按本轮类型</option>
+              </select>
+            </div>
+            <div id="usage-bars"></div>
+          </div>
+
+          <div class="analytics-block trend-block">
+            <div class="block-head">
+              <h2>任务与派发趋势</h2>
+              <select id="time-unit" aria-label="趋势时间粒度">
+                <option value="daily">按日统计</option>
+                <option value="hourly">按小时统计</option>
+              </select>
+            </div>
+            <div id="trend"></div>
+          </div>
+        </div>
+
+        <div class="analytics-split">
+          <div class="analytics-block">
+            <div class="block-head"><h2>执行耗时与等待空隙</h2></div>
+            <div id="duration-gaps"></div>
+          </div>
+          <div class="analytics-block">
+            <div class="block-head"><h2>各通道执行耗时</h2></div>
+            <div id="duration-channels"></div>
+          </div>
+        </div>
+
+        <div class="analytics-split">
+          <div class="analytics-block">
+            <div class="block-head"><h2>退回与验收质量</h2></div>
+            <div id="quality"></div>
+          </div>
+          <div class="analytics-block">
+            <div class="block-head"><h2>异常与预算预警</h2></div>
+            <div id="anomalies"></div>
+          </div>
+        </div>
+      </div>
+
+      <section class="activity-band" id="activity">
+        <form id="activity-filter" class="block-head activity-head">
+          <div class="title-pair">
+            <h2>全局变更记录</h2>
+            <span id="activity-count" class="meta" aria-live="polite"></span>
+          </div>
+          <div class="activity-controls">
+            <select id="change-action" aria-label="操作类型">
+              <option value="">全部操作</option>
+              <option value="add">新增 add</option>
+              <option value="update">更新 update</option>
+              <option value="archive">归档 archive</option>
+              <option value="reopen">重开 reopen</option>
+              <option value="note">补记 note</option>
+            </select>
+            <label class="search-field compact">
+              <svg><use href="#search"/></svg>
+              <input type="search" id="change-key" aria-label="按任务编号筛选" autocomplete="off" placeholder="任务编号，如 T-091">
+            </label>
+            <button type="submit" class="text-btn">刷新</button>
+          </div>
+        </form>
+        <div id="activity-list" class="timeline"></div>
+        <div id="activity-pages" class="pager"></div>
+      </section>
+    </section>
+  </main>
+
+  <nav class="mobile-nav" aria-label="移动端主导航">
+    <button type="button" data-tab="board" aria-current="page">
+      <svg><use href="#nav-board"/></svg>
+      <span>看板</span>
+    </button>
+    <button type="button" data-tab="archive">
+      <svg><use href="#nav-archive"/></svg>
+      <span>归档</span>
+    </button>
+    <button type="button" data-tab="projects">
+      <svg><use href="#nav-projects"/></svg>
+      <span>项目</span>
+    </button>
+    <button type="button" data-tab="analytics">
+      <svg><use href="#nav-analytics"/></svg>
+      <span>诊断</span>
+    </button>
+  </nav>
+
+  <dialog id="prefs-sheet" class="bottom-sheet" aria-label="显示与刷新设置">
+    <header class="sheet-head">
+      <h2>显示与刷新设置</h2>
+      <button type="button" data-close class="icon-btn" aria-label="关闭设置"><svg><use href="#close"/></svg></button>
+    </header>
+    <div class="sheet-body">
+      <div class="sheet-row">
+        <div>
+          <strong>自动实时刷新</strong>
+          <span class="meta sheet-sub">开启 SSE 推送与后台定时同步</span>
+        </div>
+        <button type="button" id="sheet-live" class="switch-ctrl" role="switch" aria-checked="true" aria-label="自动实时刷新">
+          <span class="switch-track" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="sheet-row">
+        <div>
+          <strong>隐私遮蔽模式</strong>
+          <span class="meta sheet-sub">截屏或共享时模糊正文、回执与路径</span>
+        </div>
+        <button type="button" id="sheet-privacy" class="switch-ctrl" role="switch" aria-checked="false" aria-label="隐私遮蔽模式">
+          <span class="switch-track" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="sheet-row">
+        <div>
+          <strong>外观主题</strong>
+          <span class="meta sheet-sub" id="sheet-theme-label">当前深海墨色主题</span>
+        </div>
+        <button type="button" id="sheet-theme" class="text-btn accent">切换主题</button>
+      </div>
+      <div class="sheet-row">
+        <div>
+          <strong>数据快照</strong>
+          <span class="meta sheet-sub" id="sheet-stamp">只读模式</span>
+        </div>
+        <button type="button" id="sheet-reload" class="text-btn accent">立即刷新</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="task-drawer" class="drawer" aria-label="任务排障详情">
+    <header class="drawer-head">
+      <div class="drawer-top">
+        <div class="drawer-id-row" id="task-status"></div>
+        <div class="icon-group">
+          <button type="button" id="task-refresh" class="icon-btn" aria-label="刷新任务详情" title="刷新任务详情"><svg><use href="#refresh"/></svg></button>
+          <button type="button" data-close class="icon-btn" aria-label="关闭抽屉" autofocus><svg><use href="#close"/></svg></button>
+        </div>
+      </div>
+      <button id="detail-reveal" type="button" class="text-btn accent" data-reveal hidden>隐私遮蔽中 · 显示内容</button>
+      <h2 id="task-name" class="drawer-title"></h2>
+      <div id="task-commands" class="command-strip" aria-label="快捷复制命令"></div>
+      <nav class="drawer-tabs" aria-label="排障视图切换">
+        <button type="button" data-pane="overview">概览</button>
+        <button type="button" data-pane="dispatches">调度与验收 <span id="round-count" class="tab-count"></span></button>
+        <button type="button" data-pane="history">变更历史</button>
+        <button type="button" data-pane="logs">执行日志 <span id="log-count" class="tab-count"></span></button>
+      </nav>
+    </header>
+    <div id="detail" class="drawer-body"></div>
+  </dialog>
+
+  <dialog id="help" class="help-dialog" aria-label="键盘快捷键">
+    <header class="help-head">
+      <h2>键盘快捷键</h2>
+      <button type="button" data-close class="icon-btn" aria-label="关闭"><svg><use href="#close"/></svg></button>
+    </header>
+    <dl class="shortcut-list">
+      <div><dt>/</dt><dd>聚焦任务搜索框</dd></div>
+      <div><dt>R</dt><dd>强制刷新全部实时数据</dd></div>
+      <div><dt>T</dt><dd>切换深色与浅色主题</dd></div>
+      <div><dt>P</dt><dd>开启或关闭隐私遮蔽</dd></div>
+      <div><dt>1 / 2 / 3 / 4</dt><dd>切换看板、归档、项目与诊断视图</dd></div>
+      <div><dt>Esc</dt><dd>关闭抽屉或弹窗</dd></div>
+      <div><dt>?</dt><dd>打开快捷键说明</dd></div>
+    </dl>
+  </dialog>
+
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

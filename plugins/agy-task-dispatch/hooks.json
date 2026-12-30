@@ -1,0 +1,11 @@
+{
+  "agy-hub-identity": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "/usr/local/bin/python3 -B ./hooks/identity_hook.py",
+        "timeout": 5
+      }
+    ]
+  }
+}

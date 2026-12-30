@@ -105,11 +105,12 @@ Before each wave:
    - Required tests and self-check expectations.
 2. **Select reasoning effort (`--effort`) for each task** (allowed values
    strictly: `medium`, `high`, `xhigh`, `max`):
-   - `medium`: Well-scoped, low-ambiguity work (mechanical refactors,
-     straightforward UI/CRUD wiring, targeted docs or test additions with
-     explicit specs).
-   - `high`: Standard feature implementation, multi-file module changes, or
-     moderate integration work (CLI default when unspecified).
+   - `medium`: Default reasoning effort for delegated tasks (CLI default when
+     unspecified) — routine implementation, mechanical refactors, UI/CRUD
+     wiring, targeted docs, or tests. Keep `medium` unless the problem is
+     judged genuinely difficult.
+   - `high`: Escalate only when the problem is notably difficult (multi-file
+     module redesign, non-trivial integration, or subtle edge cases).
    - `xhigh`: Complex cross-module architecture, concurrency/locking/migration
      logic, subtle bug fixes, or rework after a failed acceptance check.
    - `max`: Highest-stakes or deeply intricate reasoning (critical state
