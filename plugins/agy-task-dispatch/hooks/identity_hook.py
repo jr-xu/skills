@@ -25,6 +25,45 @@ def _read_regular_bytes(path: Path, max_bytes: int = 32 * 1024 * 1024) -> bytes 
         os.close(fd)
 
 
+def _last_transcript_step_type(transcript_path: object) -> str | None:
+    if not isinstance(transcript_path, str) or not transcript_path.strip():
+        return None
+    try:
+        fd = os.open(Path(transcript_path), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid() or st.st_size <= 0:
+            return None
+        size = st.st_size
+        max_tail = min(size, 4 * 1024 * 1024)
+        chunk = min(size, 65536)
+        with os.fdopen(fd, "rb", closefd=False) as f:
+            while True:
+                offset = size - chunk
+                f.seek(offset)
+                data = f.read(chunk).rstrip(b" \t\r\n")
+                if data:
+                    nl = data.rfind(b"\n")
+                    if nl != -1:
+                        line = data[nl + 1:]
+                        break
+                    if offset == 0:
+                        line = data
+                        break
+                if chunk >= max_tail:
+                    return None
+                chunk = min(max_tail, chunk * 2)
+        obj = json.loads(line.decode("utf-8"))
+        step_type = obj.get("type") if isinstance(obj, dict) else None
+        return step_type if isinstance(step_type, str) else None
+    except Exception:
+        return None
+    finally:
+        os.close(fd)
+
+
 def _agy_hub_settings(root: Path) -> tuple[bool, str]:
     raw = _read_regular_bytes(root / "config.json", max_bytes=1024 * 1024)
     cfg = json.loads(raw) if raw else {}
@@ -90,6 +129,9 @@ def main() -> None:
             return _emit()
         conv_id = event.get("conversationId")
         if not isinstance(conv_id, str) or not UUID_RE.fullmatch(conv_id):
+            return _emit()
+        last_type = _last_transcript_step_type(event.get("transcriptPath"))
+        if last_type is not None and last_type != "USER_INPUT":
             return _emit()
         root = Path(os.environ.get(
             "TASKBOARD_ROOT",

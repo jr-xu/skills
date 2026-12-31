@@ -329,3 +329,67 @@ class IdentityHookTests(unittest.TestCase):
             })
             umsg = user_mention["injectSteps"][0]["systemMessage"]["systemMessage"]
             self.assertIn("taskboard agy", umsg)
+
+    def test_stale_last_user_input_after_answered_turn_is_ignored(self):
+        transcript = self.root / "transcript.jsonl"
+        # Fresh USER_INPUT at tail still injects the exact guard/role prompt.
+        transcript.write_text(
+            json.dumps({"step_index": 0, "type": "USER_INPUT", "content": "【钉钉需关注】\n{}"}) + "\n",
+            encoding="utf-8",
+        )
+        fresh = self.run_hook({
+            "conversationId": self.hub,
+            "invocationNum": 0,
+            "lastUserInput": "【钉钉需关注】\n{}",
+            "transcriptPath": str(transcript),
+        })
+        self.assertIn("钉钉需关注只读提醒", fresh["injectSteps"][0]["systemMessage"]["systemMessage"])
+
+        # Once the turn is answered (tail is PLANNER_RESPONSE), a subsequent inter-agent
+        # SYSTEM_MESSAGE or queued turn must not replay the stale lastUserInput guard.
+        with transcript.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"step_index": 1, "type": "PLANNER_RESPONSE", "content": "已展示"}) + "\n")
+        for conv_id, stale_input in (
+            (self.hub, "【钉钉需关注】\n{}"),
+            (self.hub, "【AGY统一入口任务看板 abcd1234】T-403 有新结果"),
+            (self.hub, "普通用户输入"),
+            (self.other, "【钉钉来信】\n{}"),
+            (self.lead, "继续推进"),
+        ):
+            self.assertEqual(
+                self.run_hook({
+                    "conversationId": conv_id,
+                    "invocationNum": 0,
+                    "lastUserInput": stale_input,
+                    "transcriptPath": str(transcript),
+                }),
+                {},
+            )
+
+        # Tail lines larger than the initial 64 KiB read chunk still parse accurately.
+        big_transcript = self.root / "big_transcript.jsonl"
+        big_transcript.write_text(
+            json.dumps({"step_index": 0, "type": "USER_INPUT", "content": "x"}) + "\n"
+            + json.dumps({"step_index": 1, "type": "PLANNER_RESPONSE", "content": "a" * 90000}) + "\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(
+            self.run_hook({
+                "conversationId": self.hub,
+                "invocationNum": 0,
+                "lastUserInput": "【钉钉需关注】\n{}",
+                "transcriptPath": str(big_transcript),
+            }),
+            {},
+        )
+
+        # Symlink transcriptPath is ignored safely (fail-closed for security guards).
+        sym = self.root / "link.jsonl"
+        sym.symlink_to(transcript)
+        sym_out = self.run_hook({
+            "conversationId": self.hub,
+            "invocationNum": 0,
+            "lastUserInput": "【钉钉需关注】\n{}",
+            "transcriptPath": str(sym),
+        })
+        self.assertIn("钉钉需关注只读提醒", sym_out["injectSteps"][0]["systemMessage"]["systemMessage"])
